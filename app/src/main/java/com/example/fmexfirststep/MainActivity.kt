@@ -6,7 +6,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -78,11 +79,16 @@ private enum class AppStep {
     IndoorWalkingLevel4,
     FamilyProgramCompleted,
     SocialRehabilitationTop,
+    SocialRehabilitationRecords,
     SocialRehabilitationLevel1,
     SocialRehabilitationLevel2,
     SocialRehabilitationLevel2Solo,
     SocialRehabilitationLevel2Ride,
-    SocialRehabilitationLevel3
+    SocialRehabilitationLevel3,
+    SocialRehabilitationLevel3Car,
+    SocialRehabilitationLevel4,
+    SocialRehabilitationLevel5,
+    SocialRehabilitationLevel6
 }
 
 private data class SelfCheckState(
@@ -116,9 +122,24 @@ private data class SavedExerciseRecord(
     val level: String,
     val programName: String,
     val content: String,
+    val count: String,
     val selfEvaluation: String,
-    val preExerciseMemo: String
-)
+    val preExerciseMemo: String,
+    val dizziness: String,
+    val breathlessness: String,
+    val strongPain: String,
+    val fallRisk: String,
+    val nextDayWorse: String,
+    val nextCriteria: String,
+    val backCriteria: String
+) {
+    val programCategory: String
+        get() = if (level.startsWith("社会復帰編") || programName == "社会復帰プログラム") {
+            "社会復帰プログラム"
+        } else {
+            "家庭生活復帰プログラム"
+        }
+}
 
 @Composable
 private fun FibromyalgiaFirstStepApp() {
@@ -128,9 +149,10 @@ private fun FibromyalgiaFirstStepApp() {
     var timeText by remember { mutableStateOf("") }
     var basicMemo by remember { mutableStateOf("") }
     var level by remember { mutableStateOf<ProgramLevel?>(null) }
-    val scrollState = rememberScrollState()
+    var scrollResetKey by remember { mutableStateOf(0) }
+    val scrollState = remember(step, scrollResetKey) { ScrollState(0) }
 
-    LaunchedEffect(step) {
+    LaunchedEffect(step, scrollResetKey) {
         scrollState.scrollTo(0)
     }
 
@@ -163,7 +185,9 @@ private fun FibromyalgiaFirstStepApp() {
                     )
 
                     AppStep.SavedRecords -> SavedRecordsScreen(
-                        onBack = { step = AppStep.Top }
+                        onBack = { step = AppStep.Top },
+                        onlySocialRehabilitation = false,
+                        onResetScroll = { scrollResetKey++ }
                     )
 
                     AppStep.BasicInfo -> BasicInfoScreen(
@@ -231,7 +255,19 @@ private fun FibromyalgiaFirstStepApp() {
                     AppStep.SocialRehabilitationTop -> SocialRehabilitationTopScreen(
                         onStartLevel1 = { step = AppStep.SocialRehabilitationLevel1 },
                         onStartLevel2 = { step = AppStep.SocialRehabilitationLevel2 },
+                        onStartLevel3 = { step = AppStep.SocialRehabilitationLevel3 },
+                        onStartLevel3Car = { step = AppStep.SocialRehabilitationLevel3Car },
+                        onStartLevel4 = { step = AppStep.SocialRehabilitationLevel4 },
+                        onStartLevel5 = { step = AppStep.SocialRehabilitationLevel5 },
+                        onStartLevel6 = { step = AppStep.SocialRehabilitationLevel6 },
+                        onShowRecords = { step = AppStep.SocialRehabilitationRecords },
                         onBackToTop = { step = AppStep.Top }
+                    )
+
+                    AppStep.SocialRehabilitationRecords -> SavedRecordsScreen(
+                        onBack = { step = AppStep.SocialRehabilitationTop },
+                        onlySocialRehabilitation = true,
+                        onResetScroll = { scrollResetKey++ }
                     )
 
                     AppStep.SocialRehabilitationLevel1 -> SocialRehabilitationLevel1Screen(
@@ -245,17 +281,42 @@ private fun FibromyalgiaFirstStepApp() {
                     )
 
                     AppStep.SocialRehabilitationLevel2Solo -> SocialRehabilitationLevel2SoloScreen(
-                        onBack = { step = AppStep.SocialRehabilitationLevel2 },
-                        onNextLevel3 = { step = AppStep.SocialRehabilitationLevel3 }
+                        onBack = { step = AppStep.SocialRehabilitationTop },
+                        onNextLevel3 = { step = AppStep.SocialRehabilitationLevel3 },
+                        onNextLevel3Car = { step = AppStep.SocialRehabilitationLevel3Car },
+                        onNextLevel4 = { step = AppStep.SocialRehabilitationLevel4 },
+                        onNextLevel5 = { step = AppStep.SocialRehabilitationLevel5 }
                     )
 
                     AppStep.SocialRehabilitationLevel2Ride -> SocialRehabilitationLevel2RideScreen(
-                        onBack = { step = AppStep.SocialRehabilitationLevel2 },
-                        onNextLevel3 = { step = AppStep.SocialRehabilitationLevel3 }
+                        onBack = { step = AppStep.SocialRehabilitationTop },
+                        onNextLevel3 = { step = AppStep.SocialRehabilitationLevel3 },
+                        onNextLevel3Car = { step = AppStep.SocialRehabilitationLevel3Car },
+                        onNextLevel4 = { step = AppStep.SocialRehabilitationLevel4 },
+                        onNextLevel5 = { step = AppStep.SocialRehabilitationLevel5 }
                     )
 
                     AppStep.SocialRehabilitationLevel3 -> SocialRehabilitationLevel3Screen(
-                        onBack = { step = AppStep.SocialRehabilitationLevel2 }
+                        onBack = { step = AppStep.SocialRehabilitationTop },
+                        onNextLevel4 = { step = AppStep.SocialRehabilitationLevel4 }
+                    )
+
+                    AppStep.SocialRehabilitationLevel3Car -> SocialRehabilitationLevel3CarScreen(
+                        onBack = { step = AppStep.SocialRehabilitationTop },
+                        onNextLevel4 = { step = AppStep.SocialRehabilitationLevel4 }
+                    )
+
+                    AppStep.SocialRehabilitationLevel4 -> SocialRehabilitationLevel4Screen(
+                        onBack = { step = AppStep.SocialRehabilitationTop },
+                        onNextLevel5 = { step = AppStep.SocialRehabilitationLevel5 }
+                    )
+
+                    AppStep.SocialRehabilitationLevel5 -> SocialRehabilitationLevel5Screen(
+                        onBack = { step = AppStep.SocialRehabilitationTop }
+                    )
+
+                    AppStep.SocialRehabilitationLevel6 -> SocialRehabilitationLevel6Screen(
+                        onBack = { step = AppStep.SocialRehabilitationTop }
                     )
                 }
             }
@@ -291,7 +352,7 @@ private fun TopScreen(
             .fillMaxWidth()
             .height(54.dp)
     ) {
-        Text("家庭生活復帰プログラムを開始する")
+        Text("家庭生活復帰プログラム")
     }
     Button(
         onClick = onStartSocialProgram,
@@ -299,7 +360,7 @@ private fun TopScreen(
             .fillMaxWidth()
             .height(54.dp)
     ) {
-        Text("社会復帰プログラムを開始する")
+        Text("社会復帰プログラム")
     }
     OutlinedButton(
         onClick = onShowRecords,
@@ -307,33 +368,123 @@ private fun TopScreen(
             .fillMaxWidth()
             .height(54.dp)
     ) {
-        Text("保存した記録を見る")
+        Text("記録を見る")
     }
 }
 
 @Composable
-private fun SavedRecordsScreen(onBack: () -> Unit) {
+private fun SavedRecordsScreen(
+    onBack: () -> Unit,
+    onlySocialRehabilitation: Boolean,
+    onResetScroll: () -> Unit
+) {
     val context = LocalContext.current
-    val records = remember { loadExerciseRecordsSafely(context) }
-
-    ScreenTitle("保存した記録")
-    if (records.isEmpty()) {
-        MessageCard(text = "まだ保存された記録はありません。")
-    } else {
-        records.forEach { record ->
-            SectionCard(
-                title = "${record.level} ${record.programName}",
-                body = "日付：${record.date}\n\n時刻：${record.time}\n\n実施内容：${record.content}\n\n実施後の自己評価：${record.selfEvaluation}\n\n開始前メモ：${record.preExerciseMemo.ifBlank { "メモなし" }}"
-            )
+    val allRecords = remember { loadExerciseRecordsSafely(context) }
+    val records = remember(allRecords, onlySocialRehabilitation) {
+        if (onlySocialRehabilitation) {
+            allRecords.filter { it.programCategory == "社会復帰プログラム" }
+        } else {
+            allRecords
         }
     }
+    var selectedRecord by remember { mutableStateOf<SavedExerciseRecord?>(null) }
+
+    val record = selectedRecord
+    if (record != null) {
+        SavedRecordDetailScreen(
+            record = record,
+            onBack = {
+                selectedRecord = null
+                onResetScroll()
+            }
+        )
+    } else {
+        ScreenTitle(if (onlySocialRehabilitation) "社会復帰プログラムの記録" else "記録を見る")
+        if (records.isEmpty()) {
+            MessageCard(text = "まだ保存された記録はありません。")
+        } else {
+            records.forEach { savedRecord ->
+                SavedRecordListItem(
+                    record = savedRecord,
+                    onClick = {
+                        selectedRecord = savedRecord
+                        onResetScroll()
+                    }
+                )
+            }
+        }
+        OutlinedButton(
+            onClick = onBack,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(54.dp)
+        ) {
+            Text("戻る")
+        }
+    }
+}
+
+@Composable
+private fun SavedRecordListItem(
+    record: SavedExerciseRecord,
+    onClick: () -> Unit
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        shape = RoundedCornerShape(8.dp)
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = "${record.date} ${record.time}",
+                color = TextPrimary,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                lineHeight = 24.sp
+            )
+            Text(
+                text = "プログラム名：${record.programCategory}",
+                color = TextPrimary,
+                lineHeight = 22.sp
+            )
+            Text(
+                text = "レベル：${record.level}\n自己評価：${record.selfEvaluation}",
+                color = TextPrimary,
+                lineHeight = 22.sp
+            )
+            if (record.programCategory == "社会復帰プログラム" && record.level in SocialRehabilitationDetailedRecordLevels) {
+                Text(
+                    text = "記録項目：\n${record.count.ifBlank { "記録なし" }}\n\n翌日の評価：${record.nextDayWorse.ifBlank { "記録なし" }}\n\n次の段階へ進む目安：${record.nextCriteria.ifBlank { "記録なし" }}\n\n一つ前の段階へ戻る目安：${record.backCriteria.ifBlank { "記録なし" }}",
+                    color = TextPrimary,
+                    lineHeight = 22.sp
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SavedRecordDetailScreen(
+    record: SavedExerciseRecord,
+    onBack: () -> Unit
+) {
+    ScreenTitle("記録詳細")
+    SectionCard(
+        title = "${record.level} ${record.programName}",
+        body = "実施日：${record.date}\n\n実施時刻：${record.time}\n\nプログラム名：${record.programCategory}\n\nレベル：${record.level}\n\n運動名：${record.programName}\n\n実施内容：${record.content}\n\n実施記録：${record.count.ifBlank { "記録なし" }}\n\n自己評価：${record.selfEvaluation}\n\n翌日の悪化：${record.nextDayWorse.ifBlank { "記録なし" }}\n\n次の段階へ進む目安：${record.nextCriteria.ifBlank { "記録なし" }}\n\n一つ前の段階へ戻る目安：${record.backCriteria.ifBlank { "記録なし" }}\n\n開始前メモ：${record.preExerciseMemo.ifBlank { "メモなし" }}\n\n安全確認：\nめまい：${record.dizziness.ifBlank { "記録なし" }}\n息苦しさ：${record.breathlessness.ifBlank { "記録なし" }}\n強い痛み：${record.strongPain.ifBlank { "記録なし" }}\n転倒しそうな感じ：${record.fallRisk.ifBlank { "記録なし" }}"
+    )
     OutlinedButton(
         onClick = onBack,
         modifier = Modifier
             .fillMaxWidth()
             .height(54.dp)
     ) {
-        Text("戻る")
+        Text("一覧に戻る")
     }
 }
 
@@ -718,14 +869,13 @@ private fun IndoorWalkingLevel4Screen(
     var afterPractice by remember { mutableStateOf(0) }
     var recordMessage by remember { mutableStateOf("") }
 
-    val achievedPlaces = listOfNotNull(
-        "トイレ".takeIf { toilet },
-        "洗面所".takeIf { washroom },
-        "台所".takeIf { kitchen },
-        "食卓".takeIf { diningTable },
-        "玄関".takeIf { entrance }
-    )
-    val achievedText = achievedPlaces.ifEmpty { listOf("未選択") }.joinToString("、")
+    val achievedText = listOf(
+        recordCheckLine("トイレ", toilet),
+        recordCheckLine("洗面所", washroom),
+        recordCheckLine("台所", kitchen),
+        recordCheckLine("食卓", diningTable),
+        recordCheckLine("玄関", entrance)
+    ).joinToString("\n")
 
     ScreenTitle("レベル4 屋内歩行練習")
     SectionCard(
@@ -815,20 +965,54 @@ private fun FamilyProgramCompletedScreen(
 private fun SocialRehabilitationTopScreen(
     onStartLevel1: () -> Unit,
     onStartLevel2: () -> Unit,
+    onStartLevel3: () -> Unit,
+    onStartLevel3Car: () -> Unit,
+    onStartLevel4: () -> Unit,
+    onStartLevel5: () -> Unit,
+    onStartLevel6: () -> Unit,
+    onShowRecords: () -> Unit,
     onBackToTop: () -> Unit
 ) {
     ScreenTitle("社会復帰プログラム")
     MessageCard(
-        text = "家庭生活復帰プログラムを修了された方、\n\nまたは医師から勧められた方が対象です。\n\n準備ができたら、\n\n「開始」\n\nを押してください。"
+        text = "家庭生活復帰プログラムを修了された方、\n\nまたは医師から勧められた方が対象です。\n\n現在の状態に合わせて、取り組むレベルを選んでください。"
     )
-    PrimaryButton(
-        text = "開始",
+    CalmNextStageButton(
+        text = "レベル1　屋外歩行",
         onClick = onStartLevel1
     )
-    PrimaryButton(
-        text = "社会復帰編 レベル2 買い物練習",
+    CalmNextStageButton(
+        text = "レベル2　買い物練習",
         onClick = onStartLevel2
     )
+    CalmNextStageButton(
+        text = "レベル3-A　公共交通機関通勤予行",
+        onClick = onStartLevel3
+    )
+    CalmNextStageButton(
+        text = "レベル3-B　自家用車通勤予行",
+        onClick = onStartLevel3Car
+    )
+    CalmNextStageButton(
+        text = "レベル4　職場滞在予行",
+        onClick = onStartLevel4
+    )
+    CalmNextStageButton(
+        text = "レベル5　短時間勤務予行",
+        onClick = onStartLevel5
+    )
+    CalmNextStageButton(
+        text = "レベル6　社会復帰後の注意事項",
+        onClick = onStartLevel6
+    )
+    OutlinedButton(
+        onClick = onShowRecords,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(54.dp)
+    ) {
+        Text("記録を見る")
+    }
     OutlinedButton(
         onClick = onBackToTop,
         modifier = Modifier
@@ -892,7 +1076,7 @@ private fun SocialRehabilitationLevel1Screen(
     CheckItem("30秒休憩を守れた", restedThirtySeconds) { restedThirtySeconds = it }
     CheckItem("到達点で1分休憩できた", restedOneMinute) { restedOneMinute = it }
     CheckItem("安全に帰宅できた", returnedSafely) { returnedSafely = it }
-    ChoiceField("実施後の自己評価", AfterPracticeChoices, selfEvaluation) { selfEvaluation = it }
+    ChoiceField("実施後の自己評価", SocialSelfEvaluationChoices, selfEvaluation) { selfEvaluation = it }
     ChoiceField("翌日の悪化", NextDayWorseChoices, nextDayWorse) { nextDayWorse = it }
     SectionCard(
         title = "次へ進む条件",
@@ -947,7 +1131,10 @@ private fun SocialRehabilitationLevel2Screen(
 @Composable
 private fun SocialRehabilitationLevel2SoloScreen(
     onBack: () -> Unit,
-    onNextLevel3: () -> Unit
+    onNextLevel3: () -> Unit,
+    onNextLevel3Car: () -> Unit,
+    onNextLevel4: () -> Unit,
+    onNextLevel5: () -> Unit
 ) {
     val now = remember { Date() }
     val dateText = remember { SimpleDateFormat("yyyy年M月d日", Locale.JAPAN).format(now) }
@@ -1001,7 +1188,7 @@ private fun SocialRehabilitationLevel2SoloScreen(
     CheckItem("買い物後に寝込んだ", sleptAfterShopping) { sleptAfterShopping = it }
     CheckItem("予定時間を大きく超えた", exceededTimeGreatly) { exceededTimeGreatly = it }
     CheckItem("帰宅後に強い疲労が出た", strongFatigueAfterReturning) { strongFatigueAfterReturning = it }
-    ChoiceField("実施後の自己評価", AfterPracticeChoices, selfEvaluation) { selfEvaluation = it }
+    ChoiceField("実施後の自己評価", SocialSelfEvaluationChoices, selfEvaluation) { selfEvaluation = it }
     ChoiceField("翌日の悪化", NextDayWorseChoices, nextDayWorse) { nextDayWorse = it }
     SectionCard(
         title = "次の段階へ進む目安",
@@ -1015,17 +1202,22 @@ private fun SocialRehabilitationLevel2SoloScreen(
         text = "このプログラムは合格・不合格を判定するものではありません。\n\n身体の状態を確認しながら、安全に次の段階へ進むための目安として使ってください。"
     )
     NextDayPainCompassGuide()
-    CalmNextStageButton(
-        text = "次の段階へ進む",
-        onClick = onNextLevel3
+    Level2EndButtons(
+        onNextLevel3 = onNextLevel3,
+        onNextLevel3Car = onNextLevel3Car,
+        onNextLevel4 = onNextLevel4,
+        onNextLevel5 = onNextLevel5,
+        onBack = onBack
     )
-    CalmBackButton(onClick = onBack)
 }
 
 @Composable
 private fun SocialRehabilitationLevel2RideScreen(
     onBack: () -> Unit,
-    onNextLevel3: () -> Unit
+    onNextLevel3: () -> Unit,
+    onNextLevel3Car: () -> Unit,
+    onNextLevel4: () -> Unit,
+    onNextLevel5: () -> Unit
 ) {
     val now = remember { Date() }
     val dateText = remember { SimpleDateFormat("yyyy年M月d日", Locale.JAPAN).format(now) }
@@ -1080,7 +1272,7 @@ private fun SocialRehabilitationLevel2RideScreen(
     CheckItem("買い物後に寝込んだ", sleptAfterShopping) { sleptAfterShopping = it }
     CheckItem("予定時間を大きく超えた", exceededTimeGreatly) { exceededTimeGreatly = it }
     CheckItem("帰宅後に強い疲労が出た", strongFatigueAfterReturning) { strongFatigueAfterReturning = it }
-    ChoiceField("実施後の自己評価", AfterPracticeChoices, selfEvaluation) { selfEvaluation = it }
+    ChoiceField("実施後の自己評価", SocialSelfEvaluationChoices, selfEvaluation) { selfEvaluation = it }
     ChoiceField("翌日の悪化", NextDayWorseChoices, nextDayWorse) { nextDayWorse = it }
     SectionCard(
         title = "次の段階へ進む目安",
@@ -1094,9 +1286,38 @@ private fun SocialRehabilitationLevel2RideScreen(
         text = "このプログラムは合格・不合格を判定するものではありません。\n\n身体の状態を確認しながら、安全に次の段階へ進むための目安として使ってください。"
     )
     NextDayPainCompassGuide()
+    Level2EndButtons(
+        onNextLevel3 = onNextLevel3,
+        onNextLevel3Car = onNextLevel3Car,
+        onNextLevel4 = onNextLevel4,
+        onNextLevel5 = onNextLevel5,
+        onBack = onBack
+    )
+}
+
+@Composable
+private fun Level2EndButtons(
+    onNextLevel3: () -> Unit,
+    onNextLevel3Car: () -> Unit,
+    onNextLevel4: () -> Unit,
+    onNextLevel5: () -> Unit,
+    onBack: () -> Unit
+) {
     CalmNextStageButton(
-        text = "次の段階へ進む",
+        text = "レベル3-A　公共交通機関通勤予行",
         onClick = onNextLevel3
+    )
+    CalmNextStageButton(
+        text = "レベル3-B　自家用車通勤予行",
+        onClick = onNextLevel3Car
+    )
+    CalmNextStageButton(
+        text = "レベル4　職場滞在予行",
+        onClick = onNextLevel4
+    )
+    CalmNextStageButton(
+        text = "レベル5　短時間勤務予行",
+        onClick = onNextLevel5
     )
     CalmBackButton(onClick = onBack)
 }
@@ -1122,20 +1343,496 @@ private fun NextDayPainCompassGuide() {
 
 @Composable
 private fun SocialRehabilitationLevel3Screen(
+    onBack: () -> Unit,
+    onNextLevel4: () -> Unit
+) {
+    val context = LocalContext.current
+    var checkedCompass by remember { mutableStateOf(false) }
+    var sleptEnough by remember { mutableStateOf(false) }
+    var avoidedOverwork by remember { mutableStateOf(false) }
+    var usedTransit by remember { mutableStateOf(false) }
+    var returnedAsPlanned by remember { mutableStateOf(false) }
+    var noStrongFatigue by remember { mutableStateOf(false) }
+    var noStrongPain by remember { mutableStateOf(false) }
+    var tookBreaks by remember { mutableStateOf(false) }
+    var selfEvaluation by remember { mutableStateOf(0) }
+    var nextDayWorse by remember { mutableStateOf(0) }
+    var savedMessage by remember { mutableStateOf("") }
+
+    ScreenTitle("社会復帰編 レベル3-A")
+    Text(
+        text = "公共交通機関通勤予行",
+        color = TextPrimary,
+        fontSize = 22.sp,
+        fontWeight = FontWeight.Bold,
+        lineHeight = 28.sp
+    )
+    SectionCard(
+        title = "目的",
+        body = "職場付近まで行って帰ることを目的とします。\n\n仕事を始めることが目的ではありません。\n\n通勤による身体への負荷を確認し、安全に帰宅できることを目的とします。\n\n翌日の状態まで確認して、この活動量が現在の身体に適しているかを判断します。"
+    )
+    SectionCard(
+        title = "対象",
+        body = "・電車通勤\n\n・バス通勤\n\n・徒歩を含む公共交通機関で通勤する方"
+    )
+    Label("前日")
+    CheckItem("疼痛コンパスで現在の状態を確認する", checkedCompass) { checkedCompass = it }
+    CheckItem("睡眠を十分にとる", sleptEnough) { sleptEnough = it }
+    CheckItem("無理な活動を控える", avoidedOverwork) { avoidedOverwork = it }
+    SectionCard(
+        title = "当日",
+        body = "① 自宅からバス停または駅まで歩く\n\n② ベンチなどがあれば30秒休む\n\n③ バスまたは電車に乗る\n\n④ 目的地まで移動する\n\n⑤ 到着後は30秒休む\n\n⑥ 職場または職場周辺まで歩く\n\n⑦ 30分以内の見学または滞在を行う\n\n⑧ 無理をせず帰路につく\n\n⑨ 帰宅後は十分休む"
+    )
+    SectionCard(
+        title = "重要",
+        body = "今日は仕事をする日ではありません。\n\n「安全に行って、安全に帰って来られるか」を確認する日です。\n\n途中で体調が悪くなった場合は、その場で終了し、帰宅を優先してください。"
+    )
+    Label("記録")
+    CheckItem("バス・電車を利用できた", usedTransit) { usedTransit = it }
+    CheckItem("予定どおり帰宅できた", returnedAsPlanned) { returnedAsPlanned = it }
+    CheckItem("強い疲労はなかった", noStrongFatigue) { noStrongFatigue = it }
+    CheckItem("強い痛みはなかった", noStrongPain) { noStrongPain = it }
+    CheckItem("途中で休憩をとれた", tookBreaks) { tookBreaks = it }
+    ChoiceField("実施後の自己評価", SocialSelfEvaluationChoices, selfEvaluation) { selfEvaluation = it }
+    ChoiceField("翌日の評価", NextDayWorseChoices, nextDayWorse) { nextDayWorse = it }
+    SectionCard(
+        title = "翌日",
+        body = "翌日は疼痛コンパスに戻り、\n\n痛み・疲労・回復状態を記録してください。\n\nこの記録が、次の段階へ進むかどうかを判断する大切な情報になります。"
+    )
+    SectionCard(
+        title = "次の段階へ進む目安",
+        body = "□ 公共交通機関を安全に利用できた\n\n□ 予定どおり帰宅できた\n\n□ 翌日に大きな悪化がなかった\n\n□ 活動後も回復できた\n\nすべてを確認できたら、次の段階へ進むことを考えましょう。"
+    )
+    SectionCard(
+        title = "一つ前の段階へ戻る目安",
+        body = "□ 翌日に明らかな悪化があった\n\n□ 帰宅後に寝込んだ\n\n□ 安全に帰宅できなかった\n\n□ 通勤による負荷が大きすぎた\n\n一つでも当てはまる場合は、一つ前の段階へ戻ることを考えましょう。"
+    )
+    RecordButton(
+        onClick = {
+            savedMessage = if (
+                saveSocialRehabilitationLevel3RecordSafely(
+                    context = context,
+                    level = "レベル3-A",
+                    content = "公共交通機関通勤予行",
+                    checkedCompass = checkedCompass,
+                    sleptEnough = sleptEnough,
+                    avoidedOverwork = avoidedOverwork,
+                    commuteLine = recordCheckLine("公共交通機関を利用できた", usedTransit),
+                    returnedAsPlanned = returnedAsPlanned,
+                    noStrongFatigue = noStrongFatigue,
+                    noStrongPain = noStrongPain,
+                    tookBreaks = tookBreaks,
+                    selfEvaluation = SocialSelfEvaluationChoices[selfEvaluation],
+                    nextDayWorse = NextDayWorseChoices[nextDayWorse],
+                    nextCriteria = SocialRehabilitationLevel3TransitNextCriteria,
+                    backCriteria = SocialRehabilitationLevel3TransitBackCriteria
+                )
+            ) {
+                "レベル3-Aの記録を保存しました。"
+            } else {
+                "記録できませんでした。もう一度お試しください。"
+            }
+        }
+    )
+    if (savedMessage.isNotBlank()) {
+        MessageCard(text = savedMessage)
+    }
+    CalmNextStageButton(
+        text = "次の段階へ進む",
+        onClick = onNextLevel4
+    )
+    CalmBackButton(onClick = onBack)
+}
+
+@Composable
+private fun SocialRehabilitationLevel3CarScreen(
+    onBack: () -> Unit,
+    onNextLevel4: () -> Unit
+) {
+    val context = LocalContext.current
+    var checkedCompass by remember { mutableStateOf(false) }
+    var sleptEnough by remember { mutableStateOf(false) }
+    var avoidedOverwork by remember { mutableStateOf(false) }
+    var usedCar by remember { mutableStateOf(false) }
+    var returnedAsPlanned by remember { mutableStateOf(false) }
+    var noStrongFatigue by remember { mutableStateOf(false) }
+    var noStrongPain by remember { mutableStateOf(false) }
+    var tookBreaks by remember { mutableStateOf(false) }
+    var selfEvaluation by remember { mutableStateOf(0) }
+    var nextDayWorse by remember { mutableStateOf(0) }
+    var savedMessage by remember { mutableStateOf("") }
+
+    ScreenTitle("社会復帰編 レベル3-B")
+    Text(
+        text = "自家用車通勤予行",
+        color = TextPrimary,
+        fontSize = 22.sp,
+        fontWeight = FontWeight.Bold,
+        lineHeight = 28.sp
+    )
+    SectionCard(
+        title = "対象",
+        body = "・自家用車で通勤する方"
+    )
+    SectionCard(
+        title = "目的",
+        body = "自家用車で職場付近まで行って帰ることを目的とします。\n\n仕事を始めることが目的ではありません。\n\n運転を含む通勤による身体への負荷を確認し、安全に帰宅できることを目的とします。\n\n翌日の状態まで確認して、この活動量が現在の身体に適しているかを判断します。"
+    )
+    Label("前日")
+    CheckItem("疼痛コンパスで現在の状態を確認する", checkedCompass) { checkedCompass = it }
+    CheckItem("睡眠を十分にとる", sleptEnough) { sleptEnough = it }
+    CheckItem("無理な活動を控える", avoidedOverwork) { avoidedOverwork = it }
+    SectionCard(
+        title = "当日",
+        body = "① 自宅から職場付近まで自家用車で移動する\n\n② 到着後は30秒休む\n\n③ 職場または職場周辺まで無理のない範囲で移動する\n\n④ 30分以内の見学または滞在を行う\n\n⑤ 無理をせず帰路につく\n\n⑥ 帰宅後は十分休む"
+    )
+    SectionCard(
+        title = "重要",
+        body = "今日は仕事をする日ではありません。\n\n「安全に行って、安全に帰って来られるか」を確認する日です。\n\n途中で体調が悪くなった場合は、その場で終了し、帰宅を優先してください。"
+    )
+    Label("記録")
+    CheckItem("自家用車で移動できた", usedCar) { usedCar = it }
+    CheckItem("予定どおり帰宅できた", returnedAsPlanned) { returnedAsPlanned = it }
+    CheckItem("強い疲労はなかった", noStrongFatigue) { noStrongFatigue = it }
+    CheckItem("強い痛みはなかった", noStrongPain) { noStrongPain = it }
+    CheckItem("途中で休憩をとれた", tookBreaks) { tookBreaks = it }
+    ChoiceField("実施後の自己評価", SocialSelfEvaluationChoices, selfEvaluation) { selfEvaluation = it }
+    ChoiceField("翌日の評価", NextDayWorseChoices, nextDayWorse) { nextDayWorse = it }
+    SectionCard(
+        title = "翌日",
+        body = "翌日は疼痛コンパスに戻り、\n\n痛み・疲労・回復状態を記録してください。\n\nこの記録が、次の段階へ進むかどうかを判断する大切な情報になります。"
+    )
+    SectionCard(
+        title = "次の段階へ進む目安",
+        body = "□ 自家用車通勤の流れを安全に確認できた\n\n□ 予定どおり帰宅できた\n\n□ 翌日に大きな悪化がなかった\n\n□ 活動後も回復できた\n\nすべてを確認できたら、次の段階へ進むことを考えましょう。"
+    )
+    SectionCard(
+        title = "一つ前の段階へ戻る目安",
+        body = "□ 翌日に明らかな悪化があった\n\n□ 帰宅後に寝込んだ\n\n□ 安全に帰宅できなかった\n\n□ 運転を含む通勤による負荷が大きすぎた\n\n一つでも当てはまる場合は、一つ前の段階へ戻ることを考えましょう。"
+    )
+    RecordButton(
+        onClick = {
+            savedMessage = if (
+                saveSocialRehabilitationLevel3RecordSafely(
+                    context = context,
+                    level = "レベル3-B",
+                    content = "自家用車通勤予行",
+                    checkedCompass = checkedCompass,
+                    sleptEnough = sleptEnough,
+                    avoidedOverwork = avoidedOverwork,
+                    commuteLine = recordCheckLine("自家用車で移動できた", usedCar),
+                    returnedAsPlanned = returnedAsPlanned,
+                    noStrongFatigue = noStrongFatigue,
+                    noStrongPain = noStrongPain,
+                    tookBreaks = tookBreaks,
+                    selfEvaluation = SocialSelfEvaluationChoices[selfEvaluation],
+                    nextDayWorse = NextDayWorseChoices[nextDayWorse],
+                    nextCriteria = SocialRehabilitationLevel3CarNextCriteria,
+                    backCriteria = SocialRehabilitationLevel3CarBackCriteria
+                )
+            ) {
+                "レベル3-Bの記録を保存しました。"
+            } else {
+                "記録できませんでした。もう一度お試しください。"
+            }
+        }
+    )
+    if (savedMessage.isNotBlank()) {
+        MessageCard(text = savedMessage)
+    }
+    CalmNextStageButton(
+        text = "次の段階へ進む",
+        onClick = onNextLevel4
+    )
+    CalmBackButton(onClick = onBack)
+}
+
+@Composable
+private fun SocialRehabilitationLevel4Screen(
+    onBack: () -> Unit,
+    onNextLevel5: () -> Unit
+) {
+    val context = LocalContext.current
+    val now = remember { Date() }
+    val dateText = remember { SimpleDateFormat("yyyy年M月d日", Locale.JAPAN).format(now) }
+    val timeText = remember { SimpleDateFormat("HH:mm", Locale.JAPAN).format(now) }
+    var selfEvaluation by remember { mutableStateOf(0) }
+    var nextDayWorse by remember { mutableStateOf(0) }
+    var savedMessage by remember { mutableStateOf("") }
+
+    ScreenTitle("社会復帰編 レベル4")
+    Text(
+        text = "職場滞在予行",
+        color = TextPrimary,
+        fontSize = 22.sp,
+        fontWeight = FontWeight.Bold,
+        lineHeight = 28.sp
+    )
+    SectionCard(
+        title = "目的",
+        body = "職場に入り、短時間滞在して帰ることを目的とします。"
+    )
+    Label("実施日")
+    ValueBox(dateText)
+    Label("実施時刻")
+    ValueBox(timeText)
+    Label("プログラム名")
+    ValueBox("社会復帰プログラム")
+    Label("レベル")
+    ValueBox("レベル4")
+    SectionCard(
+        title = "実施内容",
+        body = SocialRehabilitationLevel4Content
+    )
+    ChoiceField("自己評価", SocialSelfEvaluationChoices, selfEvaluation) { selfEvaluation = it }
+    ChoiceField("翌日の悪化", NextDayWorseChoices, nextDayWorse) { nextDayWorse = it }
+    SectionCard(
+        title = "次の段階へ進む目安",
+        body = SocialRehabilitationLevel4NextCriteria
+    )
+    SectionCard(
+        title = "一つ前の段階へ戻る目安",
+        body = SocialRehabilitationLevel4BackCriteria
+    )
+    RecordButton(
+        onClick = {
+            savedMessage = if (
+                saveSocialRehabilitationLevel4RecordSafely(
+                    context = context,
+                    selfEvaluation = SocialSelfEvaluationChoices[selfEvaluation],
+                    nextDayWorse = NextDayWorseChoices[nextDayWorse]
+                )
+            ) {
+                "レベル4の記録を保存しました。"
+            } else {
+                "記録できませんでした。もう一度お試しください。"
+            }
+        }
+    )
+    if (savedMessage.isNotBlank()) {
+        MessageCard(text = savedMessage)
+    }
+    CalmNextStageButton(
+        text = "レベル5へ進む",
+        onClick = onNextLevel5
+    )
+    CalmBackButton(onClick = onBack)
+}
+
+@Composable
+private fun SocialRehabilitationLevel5Screen(
     onBack: () -> Unit
 ) {
-    ScreenTitle("社会復帰編 レベル3")
-    MessageCard(
-        text = "社会復帰編 レベル3は現在作成中です。"
+    val context = LocalContext.current
+    val now = remember { Date() }
+    val dateText = remember { SimpleDateFormat("yyyy年M月d日", Locale.JAPAN).format(now) }
+    val timeText = remember { SimpleDateFormat("HH:mm", Locale.JAPAN).format(now) }
+    var workTime by remember { mutableStateOf(0) }
+    var keptScheduledRest by remember { mutableStateOf(false) }
+    var restedEveryHour by remember { mutableStateOf(false) }
+    var restedPosture by remember { mutableStateOf(false) }
+    var recoveredAfterRest by remember { mutableStateOf(false) }
+    var suddenPain by remember { mutableStateOf(false) }
+    var suddenFatigue by remember { mutableStateOf(false) }
+    var brainFog by remember { mutableStateOf(false) }
+    var hardToStand by remember { mutableStateOf(false) }
+    var notRecoveringSitting by remember { mutableStateOf(false) }
+    var notEnoughEnergyToGoHome by remember { mutableStateOf(false) }
+    var leftEarly by remember { mutableStateOf(false) }
+    var earlyLeaveReason by remember { mutableStateOf("") }
+    var returnedSafely by remember { mutableStateOf(false) }
+    var selfEvaluation by remember { mutableStateOf(0) }
+    var nextDayWorse by remember { mutableStateOf(0) }
+    var savedMessage by remember { mutableStateOf("") }
+
+    ScreenTitle("社会復帰編 レベル5")
+    Text(
+        text = "短時間勤務予行",
+        color = TextPrimary,
+        fontSize = 22.sp,
+        fontWeight = FontWeight.Bold,
+        lineHeight = 28.sp
     )
-    OutlinedButton(
-        onClick = onBack,
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(54.dp)
-    ) {
-        Text("戻る")
+    SectionCard(
+        title = "目的",
+        body = "仕事を完全に再開することが目的ではありません。\n\n勤務中に休息を入れながら、安全に過ごせるかを確認します。\n\nまた、無理だと感じた時に早めに退避できることも、この段階の大切な目的です。"
+    )
+    SectionCard(
+        title = "実施方法",
+        body = "勤務中は、\n\n1時間ごとに5分間の定時休息\n\nを入れてください。\n\n休息は、症状が強くなってからではなく、\n\n症状が強くなる前に予定として入れます。"
+    )
+    Label("定時休息")
+    CheckItem("1時間ごとに5分休めた", restedEveryHour) { restedEveryHour = it }
+    CheckItem("休息中に座る、横になる、目を閉じるなどができた", restedPosture) { restedPosture = it }
+    CheckItem("休息後に少し回復した", recoveredAfterRest) { recoveredAfterRest = it }
+    SectionCard(
+        title = "退避行動",
+        body = "次のような場合は、無理をせず早退を考えてください。"
+    )
+    CheckItem("痛みが急に強くなった", suddenPain) { suddenPain = it }
+    CheckItem("疲労が急に強くなった", suddenFatigue) { suddenFatigue = it }
+    CheckItem("頭が働かなくなった", brainFog) { brainFog = it }
+    CheckItem("立っていることがつらくなった", hardToStand) { hardToStand = it }
+    CheckItem("座っていても回復しない", notRecoveringSitting) { notRecoveringSitting = it }
+    CheckItem("帰宅する体力が残っていないと感じた", notEnoughEnergyToGoHome) { notEnoughEnergyToGoHome = it }
+    SectionCard(
+        title = "退避行動の説明",
+        body = "早退は失敗ではありません。\n\n現在の身体にとって、その日の勤務負荷が少し大きかったという大切な情報です。\n\n無理をして最後まで続けることよりも、\n\n安全に帰宅し、翌日の状態を確認することを優先してください。"
+    )
+    Label("記録項目")
+    Label("実施日")
+    ValueBox(dateText)
+    Label("実施時刻")
+    ValueBox(timeText)
+    ChoiceField("勤務時間", ShortWorkTimeChoices, workTime) { workTime = it }
+    CheckItem("1時間ごとの5分休息を守れたか", keptScheduledRest) { keptScheduledRest = it }
+    CheckItem("早退したか", leftEarly) { leftEarly = it }
+    OutlinedTextField(
+        value = earlyLeaveReason,
+        onValueChange = { earlyLeaveReason = it },
+        modifier = Modifier.fillMaxWidth(),
+        minLines = 3,
+        placeholder = {
+            Text("早退した理由")
+        }
+    )
+    CheckItem("安全に帰宅できたか", returnedSafely) { returnedSafely = it }
+    ChoiceField("実施後の自己評価", SocialSelfEvaluationChoices, selfEvaluation) { selfEvaluation = it }
+    ChoiceField("翌日の悪化", NextDayWorseChoices, nextDayWorse) { nextDayWorse = it }
+    SectionCard(
+        title = "次の段階へ進む目安",
+        body = "□ 1時間ごとの5分休息を守れた\n\n□ 勤務中に大きく崩れなかった\n\n□ 安全に帰宅できた\n\n□ 翌日に大きな悪化がなかった\n\nすべてを確認できたら、次の段階へ進むことを考えましょう。"
+    )
+    SectionCard(
+        title = "一つ前の段階へ戻る目安",
+        body = "□ 休息を入れても回復しなかった\n\n□ 早退が必要だった\n\n□ 帰宅後に寝込んだ\n\n□ 翌日に明らかな悪化があった\n\n一つでも当てはまる場合は、一つ前の段階へ戻ることを考えましょう。"
+    )
+    RecordButton(
+        onClick = {
+            savedMessage = if (
+                saveSocialRehabilitationLevel5RecordSafely(
+                    context = context,
+                    dateText = dateText,
+                    timeText = timeText,
+                    workTime = ShortWorkTimeChoices[workTime],
+                    restedEveryHour = restedEveryHour,
+                    restedPosture = restedPosture,
+                    recoveredAfterRest = recoveredAfterRest,
+                    suddenPain = suddenPain,
+                    suddenFatigue = suddenFatigue,
+                    brainFog = brainFog,
+                    hardToStand = hardToStand,
+                    notRecoveringSitting = notRecoveringSitting,
+                    notEnoughEnergyToGoHome = notEnoughEnergyToGoHome,
+                    keptScheduledRest = keptScheduledRest,
+                    leftEarly = leftEarly,
+                    earlyLeaveReason = earlyLeaveReason,
+                    returnedSafely = returnedSafely,
+                    selfEvaluation = SocialSelfEvaluationChoices[selfEvaluation],
+                    nextDayWorse = NextDayWorseChoices[nextDayWorse]
+                )
+            ) {
+                "レベル5の記録を保存しました。"
+            } else {
+                "記録できませんでした。もう一度お試しください。"
+            }
+        }
+    )
+    if (savedMessage.isNotBlank()) {
+        MessageCard(text = savedMessage)
     }
+    CalmBackButton(onClick = onBack)
+}
+
+@Composable
+private fun SocialRehabilitationLevel6Screen(
+    onBack: () -> Unit
+) {
+    val context = LocalContext.current
+    var restedEveryTwoHours by remember { mutableStateOf(false) }
+    var avoidedOvertime by remember { mutableStateOf(false) }
+    var keptEnergyToGoHome by remember { mutableStateOf(false) }
+    var avoidedShoppingAfterWork by remember { mutableStateOf(false) }
+    var movedShoppingToDayOff by remember { mutableStateOf(false) }
+    var consideredDeliveryOrSupport by remember { mutableStateOf(false) }
+    var selfEvaluation by remember { mutableStateOf(0) }
+    var nextDayWorse by remember { mutableStateOf(0) }
+    var savedMessage by remember { mutableStateOf("") }
+
+    ScreenTitle("社会復帰編 レベル6")
+    Text(
+        text = "社会復帰後の注意事項",
+        color = TextPrimary,
+        fontSize = 22.sp,
+        fontWeight = FontWeight.Bold,
+        lineHeight = 28.sp
+    )
+    SectionCard(
+        title = "目的",
+        body = "社会復帰できた状態を保つことが目的です。\n\n仕事に戻ることがゴールではありません。\n\n仕事を続けても翌日に大きく崩れない状態を作ることが、この段階の目的です。"
+    )
+    SectionCard(
+        title = "1. 2時間に1回は休みを取る",
+        body = "勤務中は、少なくとも2時間に1回は休息を取ってください。\n\n症状が強くなってから休むのではなく、\n\n症状が強くなる前に予定として休みを入れてください。"
+    )
+    SectionCard(
+        title = "2. 超過勤務はしない",
+        body = "社会復帰直後は、超過勤務を避けてください。\n\n「今日は大丈夫」と感じても、\n\n翌日に悪化することがあります。"
+    )
+    SectionCard(
+        title = "3. 帰りの体力を残す",
+        body = "仕事中に全ての体力を使い切らないでください。\n\n帰宅する体力を残すことが大切です。\n\n安全に帰宅できることも、社会復帰の一部です。"
+    )
+    SectionCard(
+        title = "4. 仕事帰りに無理な買い物をしない",
+        body = "仕事帰りの買い物は、負荷が大きくなりやすい活動です。\n\n仕事で疲れた後に買い物を追加すると、\n\n翌日に悪化することがあります。"
+    )
+    SectionCard(
+        title = "5. 買い物は休みの日にまとめる",
+        body = "可能であれば、買い物は休みの日に行ってください。\n\n1週間分をまとめて買う、\n\nまたは宅配を利用することも選択肢になります。\n\n宅配は費用がかかりますが、\n\n身体への負荷を減らす方法として検討できます。\n\nこれは簡単な選択ではありません。\n\nその日の体力、家庭の事情、費用を考えながら、\n\n無理の少ない方法を選んでください。"
+    )
+    Label("記録項目")
+    CheckItem("2時間に1回休みを取れた", restedEveryTwoHours) { restedEveryTwoHours = it }
+    CheckItem("超過勤務をしなかった", avoidedOvertime) { avoidedOvertime = it }
+    CheckItem("帰宅する体力を残せた", keptEnergyToGoHome) { keptEnergyToGoHome = it }
+    CheckItem("仕事帰りに無理な買い物をしなかった", avoidedShoppingAfterWork) { avoidedShoppingAfterWork = it }
+    CheckItem("買い物を休みの日に回せた", movedShoppingToDayOff) { movedShoppingToDayOff = it }
+    CheckItem("宅配や家族の協力を検討できた", consideredDeliveryOrSupport) { consideredDeliveryOrSupport = it }
+    ChoiceField("実施後の自己評価", SocialSelfEvaluationChoices, selfEvaluation) { selfEvaluation = it }
+    ChoiceField("翌日の評価", NextDayWorseChoices, nextDayWorse) { nextDayWorse = it }
+    SectionCard(
+        title = "次の段階へ進む目安",
+        body = SocialRehabilitationLevel6NextCriteria
+    )
+    SectionCard(
+        title = "一つ前の段階へ戻る目安",
+        body = SocialRehabilitationLevel6BackCriteria
+    )
+    RecordButton(
+        onClick = {
+            savedMessage = if (
+                saveSocialRehabilitationLevel6RecordSafely(
+                    context = context,
+                    restedEveryTwoHours = restedEveryTwoHours,
+                    avoidedOvertime = avoidedOvertime,
+                    keptEnergyToGoHome = keptEnergyToGoHome,
+                    avoidedShoppingAfterWork = avoidedShoppingAfterWork,
+                    movedShoppingToDayOff = movedShoppingToDayOff,
+                    consideredDeliveryOrSupport = consideredDeliveryOrSupport,
+                    selfEvaluation = SocialSelfEvaluationChoices[selfEvaluation],
+                    nextDayWorse = NextDayWorseChoices[nextDayWorse]
+                )
+            ) {
+                "レベル6の記録を保存しました。"
+            } else {
+                "記録できませんでした。もう一度お試しください。"
+            }
+        }
+    )
+    if (savedMessage.isNotBlank()) {
+        MessageCard(text = savedMessage)
+    }
+    CalmBackButton(onClick = onBack)
 }
 
 @Composable
@@ -1518,20 +2215,236 @@ private fun saveExerciseRecord(
     preferences.edit().putString(ExerciseRecordListKey, records.toString()).apply()
 }
 
+private fun saveSocialRehabilitationLevel3RecordSafely(
+    context: Context,
+    level: String,
+    content: String,
+    checkedCompass: Boolean,
+    sleptEnough: Boolean,
+    avoidedOverwork: Boolean,
+    commuteLine: String,
+    returnedAsPlanned: Boolean,
+    noStrongFatigue: Boolean,
+    noStrongPain: Boolean,
+    tookBreaks: Boolean,
+    selfEvaluation: String,
+    nextDayWorse: String,
+    nextCriteria: String,
+    backCriteria: String
+): Boolean {
+    return runCatching {
+        val now = Date()
+        val preferences = context.getSharedPreferences(ExerciseRecordPreferencesName, Context.MODE_PRIVATE)
+        val records = JSONArray(preferences.getString(ExerciseRecordListKey, "[]") ?: "[]")
+        val record = JSONObject()
+            .put("date", SimpleDateFormat("yyyy年M月d日", Locale.JAPAN).format(now))
+            .put("time", SimpleDateFormat("HH:mm", Locale.JAPAN).format(now))
+            .put("programName", "社会復帰プログラム")
+            .put("level", level)
+            .put("content", content)
+            .put(
+                "count",
+                recordCheckLine("疼痛コンパスで現在の状態を確認する", checkedCompass) + "\n\n" +
+                    recordCheckLine("睡眠を十分にとる", sleptEnough) + "\n\n" +
+                    recordCheckLine("無理な活動を控える", avoidedOverwork) + "\n\n" +
+                    commuteLine + "\n\n" +
+                    recordCheckLine("予定どおり帰宅できた", returnedAsPlanned) + "\n\n" +
+                    recordCheckLine("強い疲労はなかった", noStrongFatigue) + "\n\n" +
+                    recordCheckLine("強い痛みはなかった", noStrongPain) + "\n\n" +
+                    recordCheckLine("途中で休憩をとれた", tookBreaks)
+            )
+            .put("selfEvaluation", selfEvaluation)
+            .put("nextDayWorse", nextDayWorse)
+            .put("nextCriteria", nextCriteria)
+            .put("backCriteria", backCriteria)
+            .put("preExerciseMemo", "")
+            .put(
+                "safety",
+                JSONObject()
+                    .put("dizziness", RecordNotChecked)
+                    .put("breathlessness", RecordNotChecked)
+                    .put("strongPain", RecordNotChecked)
+                    .put("fallRisk", RecordNotChecked)
+            )
+        records.put(record)
+        preferences.edit().putString(ExerciseRecordListKey, records.toString()).apply()
+    }.isSuccess
+}
+
+private fun saveSocialRehabilitationLevel4RecordSafely(
+    context: Context,
+    selfEvaluation: String,
+    nextDayWorse: String
+): Boolean {
+    return runCatching {
+        val now = Date()
+        val preferences = context.getSharedPreferences(ExerciseRecordPreferencesName, Context.MODE_PRIVATE)
+        val records = JSONArray(preferences.getString(ExerciseRecordListKey, "[]") ?: "[]")
+        val record = JSONObject()
+            .put("date", SimpleDateFormat("yyyy年M月d日", Locale.JAPAN).format(now))
+            .put("time", SimpleDateFormat("HH:mm", Locale.JAPAN).format(now))
+            .put("programName", "社会復帰プログラム")
+            .put("level", "レベル4")
+            .put("content", SocialRehabilitationLevel4Content)
+            .put("count", "社会復帰編 レベル4の終了時記録")
+            .put("selfEvaluation", selfEvaluation)
+            .put("nextDayWorse", nextDayWorse)
+            .put("nextCriteria", SocialRehabilitationLevel4NextCriteria)
+            .put("backCriteria", SocialRehabilitationLevel4BackCriteria)
+            .put("preExerciseMemo", "")
+            .put(
+                "safety",
+                JSONObject()
+                    .put("dizziness", RecordNotChecked)
+                    .put("breathlessness", RecordNotChecked)
+                    .put("strongPain", RecordNotChecked)
+                    .put("fallRisk", RecordNotChecked)
+            )
+        records.put(record)
+        preferences.edit().putString(ExerciseRecordListKey, records.toString()).apply()
+    }.isSuccess
+}
+
+private fun saveSocialRehabilitationLevel5RecordSafely(
+    context: Context,
+    dateText: String,
+    timeText: String,
+    workTime: String,
+    restedEveryHour: Boolean,
+    restedPosture: Boolean,
+    recoveredAfterRest: Boolean,
+    suddenPain: Boolean,
+    suddenFatigue: Boolean,
+    brainFog: Boolean,
+    hardToStand: Boolean,
+    notRecoveringSitting: Boolean,
+    notEnoughEnergyToGoHome: Boolean,
+    keptScheduledRest: Boolean,
+    leftEarly: Boolean,
+    earlyLeaveReason: String,
+    returnedSafely: Boolean,
+    selfEvaluation: String,
+    nextDayWorse: String
+): Boolean {
+    return runCatching {
+        val preferences = context.getSharedPreferences(ExerciseRecordPreferencesName, Context.MODE_PRIVATE)
+        val records = JSONArray(preferences.getString(ExerciseRecordListKey, "[]") ?: "[]")
+        val record = JSONObject()
+            .put("date", dateText)
+            .put("time", timeText)
+            .put("programName", "社会復帰プログラム")
+            .put("level", "レベル5")
+            .put("content", "短時間勤務予行")
+            .put(
+                "count",
+                "勤務時間：$workTime\n\n" +
+                    recordCheckLine("1時間ごとに5分休めた", restedEveryHour) + "\n\n" +
+                    recordCheckLine("休息中に座る、横になる、目を閉じるなどができた", restedPosture) + "\n\n" +
+                    recordCheckLine("休息後に少し回復した", recoveredAfterRest) + "\n\n" +
+                    recordCheckLine("痛みが急に強くなった", suddenPain) + "\n\n" +
+                    recordCheckLine("疲労が急に強くなった", suddenFatigue) + "\n\n" +
+                    recordCheckLine("頭が働かなくなった", brainFog) + "\n\n" +
+                    recordCheckLine("立っていることがつらくなった", hardToStand) + "\n\n" +
+                    recordCheckLine("座っていても回復しない", notRecoveringSitting) + "\n\n" +
+                    recordCheckLine("帰宅する体力が残っていないと感じた", notEnoughEnergyToGoHome) + "\n\n" +
+                    recordCheckLine("1時間ごとの5分休息を守れたか", keptScheduledRest) + "\n\n" +
+                    recordCheckLine("早退したか", leftEarly) + "\n\n" +
+                    "早退した理由：${earlyLeaveReason.ifBlank { "記録なし" }}\n\n" +
+                    recordCheckLine("安全に帰宅できたか", returnedSafely)
+            )
+            .put("selfEvaluation", selfEvaluation)
+            .put("nextDayWorse", nextDayWorse)
+            .put("nextCriteria", SocialRehabilitationLevel5NextCriteria)
+            .put("backCriteria", SocialRehabilitationLevel5BackCriteria)
+            .put("preExerciseMemo", "")
+            .put(
+                "safety",
+                JSONObject()
+                    .put("dizziness", RecordNotChecked)
+                    .put("breathlessness", RecordNotChecked)
+                    .put("strongPain", RecordNotChecked)
+                    .put("fallRisk", RecordNotChecked)
+            )
+        records.put(record)
+        preferences.edit().putString(ExerciseRecordListKey, records.toString()).apply()
+    }.isSuccess
+}
+
+private fun saveSocialRehabilitationLevel6RecordSafely(
+    context: Context,
+    restedEveryTwoHours: Boolean,
+    avoidedOvertime: Boolean,
+    keptEnergyToGoHome: Boolean,
+    avoidedShoppingAfterWork: Boolean,
+    movedShoppingToDayOff: Boolean,
+    consideredDeliveryOrSupport: Boolean,
+    selfEvaluation: String,
+    nextDayWorse: String
+): Boolean {
+    return runCatching {
+        val now = Date()
+        val preferences = context.getSharedPreferences(ExerciseRecordPreferencesName, Context.MODE_PRIVATE)
+        val records = JSONArray(preferences.getString(ExerciseRecordListKey, "[]") ?: "[]")
+        val record = JSONObject()
+            .put("date", SimpleDateFormat("yyyy年M月d日", Locale.JAPAN).format(now))
+            .put("time", SimpleDateFormat("HH:mm", Locale.JAPAN).format(now))
+            .put("programName", "社会復帰プログラム")
+            .put("level", "レベル6")
+            .put("content", "社会復帰後の注意事項")
+            .put(
+                "count",
+                recordCheckLine("2時間に1回休みを取れた", restedEveryTwoHours) + "\n\n" +
+                    recordCheckLine("超過勤務をしなかった", avoidedOvertime) + "\n\n" +
+                    recordCheckLine("帰宅する体力を残せた", keptEnergyToGoHome) + "\n\n" +
+                    recordCheckLine("仕事帰りに無理な買い物をしなかった", avoidedShoppingAfterWork) + "\n\n" +
+                    recordCheckLine("買い物を休みの日に回せた", movedShoppingToDayOff) + "\n\n" +
+                    recordCheckLine("宅配や家族の協力を検討できた", consideredDeliveryOrSupport)
+            )
+            .put("selfEvaluation", selfEvaluation)
+            .put("nextDayWorse", nextDayWorse)
+            .put("nextCriteria", SocialRehabilitationLevel6NextCriteria)
+            .put("backCriteria", SocialRehabilitationLevel6BackCriteria)
+            .put("preExerciseMemo", "")
+            .put(
+                "safety",
+                JSONObject()
+                    .put("dizziness", RecordNotChecked)
+                    .put("breathlessness", RecordNotChecked)
+                    .put("strongPain", RecordNotChecked)
+                    .put("fallRisk", RecordNotChecked)
+            )
+        records.put(record)
+        preferences.edit().putString(ExerciseRecordListKey, records.toString()).apply()
+    }.isSuccess
+}
+
+private fun recordCheckLine(label: String, checked: Boolean): String {
+    return "${if (checked) "✓" else "□"} $label"
+}
+
 private fun loadExerciseRecordsSafely(context: Context): List<SavedExerciseRecord> {
     return runCatching {
         val preferences = context.getSharedPreferences(ExerciseRecordPreferencesName, Context.MODE_PRIVATE)
         val records = JSONArray(preferences.getString(ExerciseRecordListKey, "[]") ?: "[]")
         List(records.length()) { index ->
             val record = records.getJSONObject(index)
+            val safety = record.optJSONObject("safety")
             SavedExerciseRecord(
                 date = record.optString("date"),
                 time = record.optString("time"),
                 level = record.optString("level"),
                 programName = record.optString("programName"),
                 content = record.optString("content"),
+                count = record.optString("count"),
                 selfEvaluation = record.optString("selfEvaluation"),
-                preExerciseMemo = record.optString("preExerciseMemo")
+                preExerciseMemo = record.optString("preExerciseMemo"),
+                dizziness = safety?.optString("dizziness").orEmpty(),
+                breathlessness = safety?.optString("breathlessness").orEmpty(),
+                strongPain = safety?.optString("strongPain").orEmpty(),
+                fallRisk = safety?.optString("fallRisk").orEmpty(),
+                nextDayWorse = record.optString("nextDayWorse"),
+                nextCriteria = record.optString("nextCriteria"),
+                backCriteria = record.optString("backCriteria")
             )
         }.asReversed()
     }.getOrDefault(emptyList())
@@ -1544,12 +2457,26 @@ private val BreathingChoices = listOf("落ち着いている", "少し浅い", "
 private val ComparisonChoices = listOf("昨日より良い", "少し良い", "変わらない", "少し悪い", "かなり悪い")
 private val AbilityChoices = listOf("できる", "少しならできる", "今日は難しい")
 private val SafetyCheckChoices = listOf("ない", "少しある", "ある")
-private val AfterPracticeChoices = listOf("楽になった", "変わらない", "少しつらい")
+private val AfterPracticeChoices = listOf("① 楽になった", "② 変わらない", "③ 少しつらい", "④ 思ったよりつらかった", "⑤ 動けなくなった")
+private val SocialSelfEvaluationChoices = listOf("① 楽になった", "② 変わらない", "③ 少しつらい", "④ 思ったよりつらかった", "⑤ 動けなくなった")
 private val RecordSafetyChoices = listOf("はい", "少し不安あり", "いいえ")
 private val HoldTenSecondsChoices = listOf("できた", "少しできた", "今日は難しい")
 private val SocialTimeOfDayChoices = listOf("午前", "午後")
 private val SocialWalkingMinuteChoices = listOf("1分", "2分", "3分", "4分", "5分")
-private val NextDayWorseChoices = listOf("なし", "少しあり", "明らかにあり")
+private val NextDayWorseChoices = listOf("① 悪化なし", "② 少し悪化", "③ 明らかな悪化")
+private val ShortWorkTimeChoices = listOf("1時間以内", "2時間以内", "3時間以内", "4時間以内")
+private val SocialRehabilitationDetailedRecordLevels = setOf("レベル3-A", "レベル3-B", "レベル4", "レベル5", "レベル6")
+private const val SocialRehabilitationLevel3TransitNextCriteria = "□ 公共交通機関を安全に利用できた\n\n□ 予定どおり帰宅できた\n\n□ 翌日に大きな悪化がなかった\n\n□ 活動後も回復できた\n\nすべてを確認できたら、次の段階へ進むことを考えましょう。"
+private const val SocialRehabilitationLevel3TransitBackCriteria = "□ 翌日に明らかな悪化があった\n\n□ 帰宅後に寝込んだ\n\n□ 安全に帰宅できなかった\n\n□ 通勤による負荷が大きすぎた\n\n一つでも当てはまる場合は、一つ前の段階へ戻ることを考えましょう。"
+private const val SocialRehabilitationLevel3CarNextCriteria = "□ 自家用車通勤の流れを安全に確認できた\n\n□ 予定どおり帰宅できた\n\n□ 翌日に大きな悪化がなかった\n\n□ 活動後も回復できた\n\nすべてを確認できたら、次の段階へ進むことを考えましょう。"
+private const val SocialRehabilitationLevel3CarBackCriteria = "□ 翌日に明らかな悪化があった\n\n□ 帰宅後に寝込んだ\n\n□ 安全に帰宅できなかった\n\n□ 運転を含む通勤による負荷が大きすぎた\n\n一つでも当てはまる場合は、一つ前の段階へ戻ることを考えましょう。"
+private const val SocialRehabilitationLevel4Content = "職場滞在予行：職場に入り、短時間滞在して帰ります。"
+private const val SocialRehabilitationLevel4NextCriteria = "□ 翌日に大きな悪化がなかった\n\n□ 活動後も回復できた\n\n□ 安全に終了できた"
+private const val SocialRehabilitationLevel4BackCriteria = "□ 翌日に明らかな悪化があった\n\n□ 活動後に寝込んだ\n\n□ 負荷が大きすぎた"
+private const val SocialRehabilitationLevel5NextCriteria = "□ 1時間ごとの5分休息を守れた\n\n□ 勤務中に大きく崩れなかった\n\n□ 安全に帰宅できた\n\n□ 翌日に大きな悪化がなかった\n\nすべてを確認できたら、次の段階へ進むことを考えましょう。"
+private const val SocialRehabilitationLevel5BackCriteria = "□ 休息を入れても回復しなかった\n\n□ 早退が必要だった\n\n□ 帰宅後に寝込んだ\n\n□ 翌日に明らかな悪化があった\n\n一つでも当てはまる場合は、一つ前の段階へ戻ることを考えましょう。"
+private const val SocialRehabilitationLevel6NextCriteria = "□ 2時間に1回の休息を守れた\n\n□ 超過勤務をしなかった\n\n□ 安全に帰宅できた\n\n□ 翌日に大きな悪化がなかった\n\nすべてを確認できたら、社会復帰を継続することを考えましょう。"
+private const val SocialRehabilitationLevel6BackCriteria = "□ 超過勤務をしてしまった\n\n□ 帰宅後に寝込んだ\n\n□ 仕事帰りの買い物で悪化した\n\n□ 翌日に明らかな悪化があった\n\n一つでも当てはまる場合は、一つ前の段階へ戻ることを考えましょう。"
 private const val RecordNotChecked = "未確認"
 private val DeepBreathingCountChoices = listOf("3回")
 private val StandingCountChoices = listOf("1回", "2回", "3回")
