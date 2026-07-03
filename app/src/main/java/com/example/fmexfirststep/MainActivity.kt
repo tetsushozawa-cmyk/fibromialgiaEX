@@ -68,6 +68,8 @@ class MainActivity : ComponentActivity() {
 private enum class AppStep {
     Top,
     SavedRecords,
+    RecoveryProgress,
+    RecoveryMandala,
     BasicInfo,
     SelfCheck,
     Result,
@@ -138,8 +140,16 @@ private data class SavedExerciseRecord(
             "社会復帰プログラム"
         } else {
             "家庭生活復帰プログラム"
-        }
+    }
 }
+
+private data class MandalaMarker(
+    val symbol: String,
+    val color: Color,
+    val fontSize: Int,
+    val backgroundColor: Color? = null,
+    val isHistoryDot: Boolean = false
+)
 
 @Composable
 private fun FibromyalgiaFirstStepApp() {
@@ -181,13 +191,23 @@ private fun FibromyalgiaFirstStepApp() {
                             step = AppStep.BasicInfo
                         },
                         onStartSocialProgram = { step = AppStep.SocialRehabilitationTop },
-                        onShowRecords = { step = AppStep.SavedRecords }
+                        onShowRecords = { step = AppStep.SavedRecords },
+                        onShowRecoveryProgress = { step = AppStep.RecoveryProgress },
+                        onShowRecoveryMandala = { step = AppStep.RecoveryMandala }
                     )
 
                     AppStep.SavedRecords -> SavedRecordsScreen(
                         onBack = { step = AppStep.Top },
                         onlySocialRehabilitation = false,
                         onResetScroll = { scrollResetKey++ }
+                    )
+
+                    AppStep.RecoveryProgress -> RecoveryProgressScreen(
+                        onBack = { step = AppStep.Top }
+                    )
+
+                    AppStep.RecoveryMandala -> RecoveryMandalaScreen(
+                        onBack = { step = AppStep.Top }
                     )
 
                     AppStep.BasicInfo -> BasicInfoScreen(
@@ -328,7 +348,9 @@ private fun FibromyalgiaFirstStepApp() {
 private fun TopScreen(
     onStart: () -> Unit,
     onStartSocialProgram: () -> Unit,
-    onShowRecords: () -> Unit
+    onShowRecords: () -> Unit,
+    onShowRecoveryProgress: () -> Unit,
+    onShowRecoveryMandala: () -> Unit
 ) {
     Text(
         text = "家庭生活復帰プログラム",
@@ -350,7 +372,11 @@ private fun TopScreen(
         onClick = onStart,
         modifier = Modifier
             .fillMaxWidth()
-            .height(54.dp)
+            .height(54.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = PastelGreenButton,
+            contentColor = Color.White
+        )
     ) {
         Text("家庭生活復帰プログラム")
     }
@@ -369,6 +395,22 @@ private fun TopScreen(
             .height(54.dp)
     ) {
         Text("記録を見る")
+    }
+    OutlinedButton(
+        onClick = onShowRecoveryProgress,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(54.dp)
+    ) {
+        Text("回復経過を見る")
+    }
+    OutlinedButton(
+        onClick = onShowRecoveryMandala,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(54.dp)
+    ) {
+        Text("回復曼荼羅を見る")
     }
 }
 
@@ -425,6 +467,252 @@ private fun SavedRecordsScreen(
 }
 
 @Composable
+private fun RecoveryProgressScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val records = remember { loadExerciseRecordsSafely(context) }
+
+    ScreenTitle("回復経過を見る")
+    if (records.isEmpty()) {
+        MessageCard(text = "まだ保存された記録はありません。")
+    } else {
+        records.forEach { record ->
+            RecoveryProgressListItem(record = record)
+        }
+    }
+    OutlinedButton(
+        onClick = onBack,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(54.dp)
+    ) {
+        Text("戻る")
+    }
+}
+
+@Composable
+private fun RecoveryProgressListItem(record: SavedExerciseRecord) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        shape = RoundedCornerShape(8.dp)
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = recordListDate(record.date),
+                color = TextPrimary,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                lineHeight = 24.sp
+            )
+            Text(
+                text = record.programCategory,
+                color = TextPrimary,
+                lineHeight = 22.sp
+            )
+            Text(
+                text = "${recordListLevel(record.level)}　${recordEvaluationMark(record.selfEvaluation)}",
+                color = TextPrimary,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                lineHeight = 24.sp
+            )
+        }
+    }
+}
+
+@Composable
+private fun RecoveryMandalaScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val records = remember { loadExerciseRecordsSafely(context) }
+    val levels = listOf(7, 6, 5, 4, 3)
+    val evaluations = listOf(1, 2, 3, 4, 5)
+    val mandalaMarkers = remember(records) {
+        records
+            .mapIndexedNotNull { index, record ->
+                val levelNumber = mandalaLevelNumber(record.level) ?: return@mapIndexedNotNull null
+                val evaluationNumber = mandalaEvaluationNumber(record.selfEvaluation) ?: return@mapIndexedNotNull null
+                if (levelNumber in levels && evaluationNumber in evaluations) {
+                    val marker = when (index) {
+                        0 -> MandalaMarker("★", Color(0xFFFFC107), 19)
+                        1 -> MandalaMarker("★", Color.Black, 19)
+                        2 -> MandalaMarker("☆", Color.White, 19, Color(0xFF7A7A7A))
+                        else -> MandalaMarker("●", mandalaPeriodColor(record.date), 15, isHistoryDot = true)
+                    }
+                    (levelNumber to evaluationNumber) to marker
+                } else {
+                    null
+                }
+            }
+            .groupBy(
+                keySelector = { it.first },
+                valueTransform = { it.second }
+            )
+    }
+
+    ScreenTitle("回復曼荼羅")
+    val axisWeight = 0.5f
+    val cellWeight = 1f
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        MandalaCell(text = "", modifier = Modifier.weight(axisWeight), cellHeight = 26.dp)
+        levels.forEach { level ->
+            MandalaCell(text = level.toString(), modifier = Modifier.weight(cellWeight), isHeader = true, cellHeight = 26.dp)
+        }
+    }
+    evaluations.forEach { evaluation ->
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            MandalaCell(text = evaluation.toString(), modifier = Modifier.weight(axisWeight), isHeader = true)
+            levels.forEach { level ->
+                val cell = level to evaluation
+                MandalaCell(
+                    text = "",
+                    modifier = Modifier.weight(cellWeight),
+                    markers = compactMandalaMarkers(mandalaMarkers[cell].orEmpty())
+                )
+            }
+        }
+    }
+    RecoveryMandalaLegend()
+    OutlinedButton(
+        onClick = onBack,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(54.dp)
+    ) {
+        Text("戻る")
+    }
+}
+
+@Composable
+private fun RecoveryMandalaLegend() {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        shape = RoundedCornerShape(8.dp)
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Label("色の説明")
+            LegendItem(symbol = "★", color = Color(0xFFFFC107), text = "最新の記録", fontSize = 18)
+            LegendItem(symbol = "★", color = Color.Black, text = "2番目に新しい記録", fontSize = 18)
+            LegendItem(symbol = "☆", color = Color.White, text = "3番目に新しい記録", fontSize = 18, backgroundColor = Color(0xFF7A7A7A))
+            LegendItem(symbol = "●", color = MandalaOneWeekColor, text = "過去1週間")
+            LegendItem(symbol = "●", color = MandalaTwoWeeksColor, text = "過去2週間")
+            LegendItem(symbol = "●", color = MandalaFourWeeksColor, text = "過去4週間")
+            LegendItem(symbol = "●", color = MandalaEightWeeksColor, text = "過去8週間")
+            LegendItem(symbol = "●", color = MandalaTwelveWeeksColor, text = "過去12週間")
+        }
+    }
+}
+
+@Composable
+private fun LegendItem(
+    symbol: String,
+    color: Color,
+    text: String,
+    fontSize: Int = 16,
+    backgroundColor: Color? = null
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = symbol,
+            color = color,
+            modifier = if (backgroundColor != null) {
+                Modifier
+                    .background(backgroundColor, RoundedCornerShape(4.dp))
+                    .padding(horizontal = 2.dp)
+            } else {
+                Modifier
+            },
+            fontSize = fontSize.sp,
+            fontWeight = FontWeight.Bold,
+            lineHeight = 20.sp
+        )
+        Text(
+            text = text,
+            color = TextPrimary,
+            lineHeight = 22.sp
+        )
+    }
+}
+
+@Composable
+private fun MandalaCell(
+    text: String,
+    modifier: Modifier = Modifier,
+    isHeader: Boolean = false,
+    textColor: Color = TextPrimary,
+    markers: List<MandalaMarker> = emptyList(),
+    cellHeight: androidx.compose.ui.unit.Dp = 52.dp
+) {
+    Card(
+        modifier = modifier.height(cellHeight),
+        colors = CardDefaults.cardColors(
+            containerColor = if (isHeader) Color(0xFFEAF3EF) else Color.White
+        ),
+        border = BorderStroke(1.dp, CalmSubButtonBorder),
+        shape = RoundedCornerShape(8.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            if (markers.isNotEmpty()) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(1.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    markers.forEach { marker ->
+                        Text(
+                            text = marker.symbol,
+                            color = marker.color,
+                            modifier = if (marker.backgroundColor != null) {
+                                Modifier
+                                    .background(marker.backgroundColor, RoundedCornerShape(4.dp))
+                                    .padding(horizontal = 1.dp)
+                            } else {
+                                Modifier
+                            },
+                            fontSize = marker.fontSize.sp,
+                            fontWeight = FontWeight.Bold,
+                            lineHeight = marker.fontSize.sp
+                        )
+                    }
+                }
+            }
+            if (text.isNotEmpty()) {
+                Text(
+                    text = text,
+                    color = textColor,
+                    fontSize = if (isHeader) 16.sp else 18.sp,
+                    fontWeight = if (isHeader) FontWeight.Bold else FontWeight.Normal,
+                    lineHeight = if (isHeader) 18.sp else 22.sp
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun SavedRecordListItem(
     record: SavedExerciseRecord,
     onClick: () -> Unit
@@ -441,7 +729,7 @@ private fun SavedRecordListItem(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(
-                text = "${record.date} ${record.time}",
+                text = recordListDate(record.date),
                 color = TextPrimary,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
@@ -453,17 +741,17 @@ private fun SavedRecordListItem(
                 lineHeight = 22.sp
             )
             Text(
-                text = "レベル：${record.level}\n自己評価：${record.selfEvaluation}",
+                text = "${recordListLevel(record.level)}　${recordEvaluationMark(record.selfEvaluation)}→${recordEvaluationMark(record.nextDayWorse)}",
+                color = TextPrimary,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                lineHeight = 24.sp
+            )
+            Text(
+                text = "自己評価：${record.selfEvaluation}\n翌日：${record.nextDayWorse.ifBlank { "記録なし" }}",
                 color = TextPrimary,
                 lineHeight = 22.sp
             )
-            if (record.programCategory == "社会復帰プログラム" && record.level in SocialRehabilitationDetailedRecordLevels) {
-                Text(
-                    text = "記録項目：\n${record.count.ifBlank { "記録なし" }}\n\n翌日の評価：${record.nextDayWorse.ifBlank { "記録なし" }}\n\n次の段階へ進む目安：${record.nextCriteria.ifBlank { "記録なし" }}\n\n一つ前の段階へ戻る目安：${record.backCriteria.ifBlank { "記録なし" }}",
-                    color = TextPrimary,
-                    lineHeight = 22.sp
-                )
-            }
         }
     }
 }
@@ -2422,6 +2710,72 @@ private fun recordCheckLine(label: String, checked: Boolean): String {
     return "${if (checked) "✓" else "□"} $label"
 }
 
+private fun recordListDate(date: String): String {
+    val match = Regex("""(\d{4})年(\d{1,2})月(\d{1,2})日""").matchEntire(date)
+    return if (match != null) {
+        val (year, month, day) = match.destructured
+        "$year/${month.padStart(2, '0')}/${day.padStart(2, '0')}"
+    } else {
+        date
+    }
+}
+
+private fun recordListLevel(level: String): String {
+    return level.replace("レベル", "L")
+}
+
+private fun recordEvaluationMark(value: String): String {
+    return value.takeIf { it.isNotBlank() }?.substringBefore(" ") ?: "-"
+}
+
+private fun mandalaLevelNumber(level: String): Int? {
+    return Regex("""\d+""").find(level)?.value?.toIntOrNull()
+}
+
+private fun mandalaEvaluationNumber(selfEvaluation: String): Int? {
+    return when {
+        selfEvaluation.startsWith("①") -> 1
+        selfEvaluation.startsWith("②") -> 2
+        selfEvaluation.startsWith("③") -> 3
+        selfEvaluation.startsWith("④") -> 4
+        selfEvaluation.startsWith("⑤") -> 5
+        selfEvaluation == "楽になった" -> 1
+        selfEvaluation == "変わらない" -> 2
+        selfEvaluation == "少しつらい" -> 3
+        selfEvaluation == "思ったよりつらかった" -> 4
+        selfEvaluation == "動けなくなった" -> 5
+        else -> null
+    }
+}
+
+private fun mandalaPeriodColor(date: String): Color {
+    val recordDate = runCatching {
+        SimpleDateFormat("yyyy年M月d日", Locale.JAPAN).parse(date)
+    }.getOrNull() ?: return MandalaTwelveWeeksColor
+    val days = ((Date().time - recordDate.time).coerceAtLeast(0L)) / (24L * 60L * 60L * 1000L)
+    return when {
+        days <= 7L -> MandalaOneWeekColor
+        days <= 14L -> MandalaTwoWeeksColor
+        days <= 28L -> MandalaFourWeeksColor
+        days <= 56L -> MandalaEightWeeksColor
+        else -> MandalaTwelveWeeksColor
+    }
+}
+
+private fun compactMandalaMarkers(markers: List<MandalaMarker>): List<MandalaMarker> {
+    val stars = markers.filterNot { it.isHistoryDot }
+    val dots = markers.filter { it.isHistoryDot }
+    if (dots.size <= 3) return stars + dots
+
+    val compactDot = MandalaMarker(
+        symbol = "●×${dots.size}",
+        color = dots.firstOrNull()?.color ?: MandalaTwelveWeeksColor,
+        fontSize = 13,
+        isHistoryDot = true
+    )
+    return stars + compactDot
+}
+
 private fun loadExerciseRecordsSafely(context: Context): List<SavedExerciseRecord> {
     return runCatching {
         val preferences = context.getSharedPreferences(ExerciseRecordPreferencesName, Context.MODE_PRIVATE)
@@ -2521,8 +2875,14 @@ private const val ExerciseRecordListKey = "records"
 
 private val ScreenBackground = Color(0xFFF7FAF8)
 private val TextPrimary = Color(0xFF1F2D2A)
+private val PastelGreenButton = Color(0xFF4CAF72)
 private val CalmDeepTeal = Color(0xFF1F6B5C)
 private val CalmSubButtonBorder = Color(0xFFE0E3E1)
+private val MandalaOneWeekColor = Color.Black
+private val MandalaTwoWeeksColor = Color(0xFFC62828)
+private val MandalaFourWeeksColor = Color(0xFF7B1FA2)
+private val MandalaEightWeeksColor = Color(0xFF2E7D32)
+private val MandalaTwelveWeeksColor = Color(0xFF1565C0)
 
 @Preview(showBackground = true)
 @Composable
