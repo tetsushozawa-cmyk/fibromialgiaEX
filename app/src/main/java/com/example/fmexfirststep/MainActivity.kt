@@ -404,11 +404,15 @@ private fun TopScreen(
     ) {
         Text("回復経過を見る")
     }
-    OutlinedButton(
+    Button(
         onClick = onShowRecoveryMandala,
         modifier = Modifier
             .fillMaxWidth()
-            .height(54.dp)
+            .height(54.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = MandalaPurpleButton,
+            contentColor = Color.White
+        )
     ) {
         Text("回復曼荼羅を見る")
     }
@@ -2876,6 +2880,7 @@ private const val ExerciseRecordListKey = "records"
 private val ScreenBackground = Color(0xFFF7FAF8)
 private val TextPrimary = Color(0xFF1F2D2A)
 private val PastelGreenButton = Color(0xFF4CAF72)
+private val MandalaPurpleButton = Color(0xFF5E548E)
 private val CalmDeepTeal = Color(0xFF1F6B5C)
 private val CalmSubButtonBorder = Color(0xFFE0E3E1)
 private val MandalaOneWeekColor = Color.Black
